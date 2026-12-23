@@ -503,7 +503,10 @@ async function save(action, form, original, token) {
     if (!r.ok) fail(`Kunne ikke gemme (fejl ${r.status}).`);
     return r.json();
   };
+  // Right after a commit GitHub can still answer with the file from before it, so a visit that seems gone,
+  // or a 409, gets one more try from the top two seconds later.
   for (let again = true; ; again = false) {
+    const retry = () => again && new Promise(done => setTimeout(done, 2000, true));
     // no-store: GitHub lets the browser reuse the answer for 60 seconds, and a second save would then start from the old file
     const file = await check(await call({cache: "no-store"}));
     let fresh;
@@ -518,11 +521,11 @@ async function save(action, form, original, token) {
       record = toRecord(form, original);
       change = action === "add" ? {add: record} : {replace: original, with: record};
     }
-    try { next = apply(fresh, change); } catch { fail("", {gone: true}); }
+    try { next = apply(fresh, change); } catch { if (await retry()) continue; fail("", {gone: true}); }
     let binary = ""; // in a loop: String.fromCharCode(...bytes) fails on a large file
     for (const byte of new TextEncoder().encode(serialize(next))) binary += String.fromCharCode(byte);
     const r = await call({method: "PUT", body: JSON.stringify({message: commitMessage(action, record), content: btoa(binary), sha: file.sha, branch: BRANCH})});
-    if (r.status === 409 && again) continue; // the file changed since the fetch: once more from the top
+    if (r.status === 409 && await retry()) continue; // the file changed since the fetch
     await check(r);
     return next;
   }
@@ -556,7 +559,7 @@ async function commit(action, form, original, tok, msg, button, goneText) {
 }
 
 // A missing or invalid file is reported in the console, and the page shows no harbours.
-refresh(await fetch(FILE).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+refresh(await fetch(FILE, {cache: "no-cache"}).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
   .then(data => { if (!Array.isArray(data)) throw new Error("not a list of visits"); return data; })
   .catch(e => { console.error(`${FILE} could not be loaded: ${e.message}`); return []; }));
 const DENMARK = [[54.5, 8], [57.8, 15.2]]; // shown when there are no pins
