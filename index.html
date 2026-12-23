@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Den Uofficielle Havneguide</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<style>
+  /* Tokens follow the semantic names of Apple's system colours; values are the design skill's suggestions. */
+  :root {
+    color-scheme: light dark;
+    --bg-cell: #ffffff;
+    --label: #000000;
+    --label-2: rgba(60, 60, 67, 0.73);
+    --placeholder: rgba(60, 60, 67, 0.76);
+    --separator: rgba(60, 60, 67, 0.29);
+    --fill-2: rgba(120, 120, 128, 0.12);
+    --accent: #007aff;
+    --accent-text: #0062ce;
+    --error: #c4001a;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-cell: #1c1c1e;
+      --label: #ffffff;
+      --label-2: rgba(235, 235, 245, 0.6);
+      --placeholder: rgba(235, 235, 245, 0.6);
+      --separator: rgba(84, 84, 88, 0.6);
+      --fill-2: rgba(120, 120, 128, 0.24);
+      --accent: #0a84ff;
+      --accent-text: #3f9eff;
+      --error: #ff6961;
+    }
+  }
+  @media (prefers-contrast: more) {
+    :root { --label-2: rgba(60, 60, 67, 0.85); --separator: rgba(60, 60, 67, 0.7); }
+  }
+  @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+    :root { --label-2: rgba(235, 235, 245, 0.8); --separator: rgba(235, 235, 245, 0.5); }
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font: 400 1.0625rem/1.3 var(--font); color: var(--label); -webkit-font-smoothing: antialiased; }
+  #map { position: fixed; inset: 0; isolation: isolate; }
+
+  /* Floating panel: side panel on wide screens, bottom sheet on a phone. */
+  #panel { position: fixed; left: 16px; top: 16px; width: 380px; max-height: calc(100dvh - 32px); display: flex; flex-direction: column;
+           background: var(--bg-cell); border-radius: 22px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2); overflow: hidden; }
+  .view { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 16px; }
+  .head { position: sticky; top: 0; z-index: 1; background: var(--bg-cell); padding: 20px 0 12px; }
+  h1 { margin: 0 4px 4px; font-size: 1.375rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.015em; }
+
+  .lede { margin: 0 4px 12px; font-size: 0.8125rem; color: var(--label-2); }
+
+  #q { width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--fill-2); color: var(--label); font: inherit; }
+  #q::placeholder { color: var(--placeholder); }
+  .sortbar { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.8125rem; color: var(--label-2); }
+  .sortbar label { margin-left: 4px; }
+  #sort, #dir { min-height: 36px; border: 0; border-radius: 10px; background: var(--fill-2); color: var(--label); font: 600 0.9375rem/1 var(--font); cursor: pointer; }
+  #sort { flex: 1; padding: 0 10px; min-height: 44px; } /* a select takes no ::before, so the 44 px is real height */
+  #dir { min-width: 44px; position: relative; }
+  #dir::before { content: ""; position: absolute; inset: -4px 0; } /* 44 px hit region */
+
+  #rows { margin: 0; padding: 0; list-style: none; }
+  #rows li + li { border-top: 1px solid var(--separator); }
+  .row { width: 100%; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 8px 4px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+  .row:hover { background: var(--fill-2); }
+  .row .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .row .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .sub, .row .val small { font-size: 0.8125rem; color: var(--label-2); }
+  .row .val { display: flex; flex-direction: column; align-items: flex-end; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .row .val small { font-weight: 400; }
+  .empty { padding: 16px 4px; color: var(--label-2); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 16px 4px 0; padding: 14px 0 0; border-top: 1px solid var(--separator); list-style: none; font-size: 0.8125rem; color: var(--label-2); }
+  .legend li { display: flex; align-items: center; gap: 6px; }
+  .legend .scale { flex-basis: 100%; gap: 8px; font-variant-numeric: tabular-nums; }
+  .legend .grad { flex: 1; height: 10px; border-radius: 999px; box-shadow: 0 0 0 1px var(--separator); }
+
+  /* Pin: colour = score (red is low, green is high), head shape = type, number = total (so colour is not the only signal). */
+  .pin { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }
+  .pin path { stroke: #fff; stroke-width: 2; }
+  .pin.sel path { stroke: #000; stroke-width: 2.5; }
+  .pin text { font: 700 11px var(--font); font-variant-numeric: tabular-nums; }
+  .leaflet-marker-icon::after { content: ""; position: absolute; inset: -4px; } /* 44 px hit region */
+  .row .pin, .visit .pin { width: 30px; height: 37px; flex: none; }
+  .legend .pin { width: 14px; height: 17px; flex: none; filter: none; }
+
+  #detail { position: relative; padding-top: 20px; }
+  #detail h2 { margin: 0 76px 2px 4px; font-size: 1.375rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.015em; }
+  #detail .type { margin: 0 4px; font-size: 0.9375rem; color: var(--label-2); }
+  #close { position: absolute; top: 14px; right: 14px; min-height: 36px; min-width: 52px; padding: 0 14px; border: 0; border-radius: 999px;
+           background: var(--fill-2); color: var(--accent-text); font: 600 0.9375rem/1 var(--font); cursor: pointer; }
+  #close::before { content: ""; position: absolute; inset: -4px; } /* 44 px hit region */
+  .closeup { height: 140px; margin: 12px 4px 0; border-radius: 12px; isolation: isolate; }
+  .visit { border-top: 1px solid var(--separator); padding: 16px 4px 0; margin-top: 16px; }
+  .visit h3 { margin: 0; font-size: 1.0625rem; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* screen readers only */
+  .visit .remark { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--fill-2); font-size: 0.9375rem; border-left: 3px solid var(--accent); }
+  .visit dl { margin: 12px 0 0; display: grid; grid-template-columns: 1fr auto; }
+  .visit dt, .visit dt + dd { border-top: 1px solid var(--separator); padding-top: 10px; margin-top: 10px; }
+  .visit dl > :nth-child(-n+2) { border-top: 0; padding-top: 0; margin-top: 0; }
+  .visit dd { margin-left: 0; padding-left: 12px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  /* Five star glyphs filled to --r out of 5; the gradient cuts through a glyph for a half star. */
+  .stars { margin-right: 8px; font-weight: 400; color: transparent; background: linear-gradient(to right, var(--label) calc(var(--r) * 20%), var(--separator) 0); -webkit-background-clip: text; background-clip: text; }
+  .visit dd .n { display: inline-block; min-width: 3ch; } /* room for "4,5", so the stars line up */
+  .visit dd.note { grid-column: 1 / -1; margin-top: 2px; padding-left: 0; text-align: left; font-weight: 400; font-size: 0.9375rem; color: var(--label-2); }
+
+  /* Form, visit buttons and messages (section 9) */
+  .btn { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--fill-2); color: var(--accent-text); font: 600 0.9375rem/1 var(--font); cursor: pointer; }
+  .btn.primary { background: var(--label); color: var(--bg-cell); }
+  .btn.danger { color: var(--error); }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  /* Floats beside the title so the list keeps its height; z-index as #close, above the grabber's hit region. */
+  #add { float: right; position: sticky; top: 16px; z-index: 3; margin: 16px 0 4px 8px; }
+  #formview { padding-top: 20px; }
+  #formview h2 { margin: 0 4px 2px; font-size: 1.375rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.015em; }
+  .field { display: block; margin: 12px 4px 0; font-size: 0.8125rem; color: var(--label-2); }
+  .field :is(input, select) { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--fill-2); color: var(--label); font: inherit; font-size: 1.0625rem; }
+  .field input::placeholder { color: var(--placeholder); }
+  #postext { display: block; margin: 4px 0 8px; font-size: 1.0625rem; color: var(--label); font-variant-numeric: tabular-nums; }
+  .err { margin: 4px 4px 0; font-size: 0.8125rem; color: var(--error); }
+  .err:empty { display: none; }
+  .draft { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 4px 0; font-size: 0.9375rem; }
+  .saved { margin: 12px 4px 0; padding: 8px 12px; border-radius: 10px; background: var(--fill-2); font-size: 0.9375rem; }
+  #detail .saved { margin: 0 76px 12px 4px; } /* clear of the close button */
+  .token .btn { margin: 12px 4px 0; }
+  .confirm > p:first-child { margin: 12px 0 0; font-weight: 600; }
+
+  #grabber { display: none; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  #q:focus-visible { outline-offset: 0; border-radius: 12px; }
+
+  @media (max-width: 700px) {
+    #panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: none; height: 40dvh; border-radius: 22px 22px 0 0;
+             transition: height 0.35s cubic-bezier(0.32, 0.72, 0, 1); }
+    #panel.tall { height: 88dvh; }
+    #grabber { display: flex; justify-content: center; align-items: center; width: 100%; height: 28px; flex: none; border: 0; background: none; cursor: grab; touch-action: none; position: relative; z-index: 2; }
+    #grabber::before { content: ""; position: absolute; inset: 0 0 -16px; } /* 44 px hit region; the panel clips upwards, so it reaches down over the view's top edge */
+    #grabber span { width: 36px; height: 5px; border-radius: 999px; background: var(--separator); }
+    .head { padding-top: 4px; }
+    h1 { font-size: 1.0625rem; margin-bottom: 2px; }
+    .lede { margin-bottom: 8px; }
+    #detail, #formview { padding-top: 4px; }
+    #add { top: 0; margin-top: 0; min-height: 36px; }
+    #add::before { content: ""; position: absolute; inset: 0 0 -8px; } /* 44 px hit region */
+    #close { top: 0; min-height: 44px; z-index: 3; } /* above the grabber's hit region */
+    #map .leaflet-bottom { bottom: 40dvh; } /* keep the map attribution above the sheet */
+  }
+  @media (prefers-reduced-motion: reduce) { #panel { transition: none; } }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<aside id="panel" aria-label="Havne">
+  <button id="grabber" aria-label="Udvid eller skjul panelet"><span></span></button>
+  <div id="listview" class="view">
+    <button id="add" class="btn">Tilføj besøg</button>
+    <div class="head">
+      <h1>Den Uofficielle Havneguide</h1>
+      <p class="lede">Havne og turbøjer vi har besøgt, med vores egne bedømmelser. Hver får op til 30 point fordelt på seks kategorier.</p>
+      <input id="q" type="search" placeholder="Søg havn" aria-label="Søg havn" autocomplete="off">
+      <div class="sortbar">
+        <label for="sort">Sortér efter</label>
+        <select id="sort"></select>
+        <button id="dir" aria-label="Skift sorteringsretning">▼</button>
+      </div>
+    </div>
+    <ul id="rows"></ul>
+    <ul class="legend" id="legend"></ul>
+  </div>
+  <div id="detail" class="view" aria-live="polite" hidden></div>
+  <form id="formview" class="view" novalidate hidden>
+    <h2 id="ftitle"></h2>
+    <p id="draftline" class="draft"><span id="drafttext"></span><button type="button" id="discard" class="btn">Kassér kladde</button></p>
+    <label class="field">Dato <input id="f-dato" type="date" aria-describedby="err-dato"></label>
+    <p class="err" id="err-dato"></p>
+    <label class="field">Havnens navn <input id="f-havn" list="names" autocomplete="off" aria-describedby="err-havn"></label>
+    <datalist id="names"></datalist>
+    <p class="err" id="err-havn"></p>
+    <label class="field">Type <select id="f-type"></select></label>
+    <div class="field">Position <span id="postext"></span>
+      <button type="button" id="pick" class="btn" aria-describedby="err-pos">Vælg på kortet</button></div>
+    <p class="err" id="err-pos"></p>
+    <div id="ratings"></div>
+    <label class="field">Bemærkning <input id="n-total"></label>
+    <div id="ftoken"></div>
+    <p class="err" id="fmsg" role="alert"></p>
+    <div class="actions"><button id="gem" class="btn primary">Gem</button><button type="button" id="cancel" class="btn">Annullér</button></div>
+  </form>
+</aside>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script type="module">
+import { CATS, COLS, TYPES, LO, HI, STOPS, rgb, colour, num, date, load, value, search, sort as sorted,
+         validate, toRecord, apply, serialize, commitMessage } from "./logic.js";
+
+const FILE = "havne_ratings.json"; // every visit, whatever the year (3.1)
+const REPO = "JakobGroeftehauge/den-uofficielle-havneguide"; // the GitHub repository that saves are committed to
+const BRANCH = "main"; // the branch saves read from and write to; another one only while testing
+const TOKEN = "havneguide-token", DRAFT = "havneguide-draft"; // localStorage keys
+const $ = id => document.getElementById(id);
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text != null) e.textContent = text; // notes go in as plain text, never HTML
+  if (cls) e.className = cls;
+  return e;
+}
+
+const typeLabel = h => TYPES[h.type] || h.type; // unknown type as written, missing type blank
+const shape = h => h.type === "turbøje" ? "turboje" : "havn";
+// Pin outlines in a 36 x 44 box with the tip at the bottom centre: round head for havn, square head for turbøje.
+const PIN = {havn: "M18 41.5 6.5 29.5A16.3 16.3 0 1 1 29.5 29.5Z",
+             turboje: "M9 2h18a7 7 0 0 1 7 7v18a7 7 0 0 1-7 7h-3l-6 7.5-6-7.5H9a7 7 0 0 1-7-7V9a7 7 0 0 1 7-7Z"};
+const pinSvg = (shape, fill, fg = "", text = "", sel = false) =>
+  `<svg class="pin${sel ? " sel" : ""}" viewBox="0 0 36 44" aria-hidden="true"><path d="${PIN[shape]}" fill="${fill}"/>` +
+  `<text x="18" y="18.5" text-anchor="middle" dominant-baseline="central" fill="${fg}">${text}</text></svg>`;
+function pin(h, sel) { // same look on the map and in the list
+  const [fill, fg] = colour(h.latest.total);
+  return pinSvg(shape(h), fill, fg, num(h.latest.total), sel);
+}
+
+// Map fills the window; the panel floats on top, so views are padded to keep markers clear of it.
+const phone = matchMedia("(max-width: 700px)"), still = matchMedia("(prefers-reduced-motion: reduce)");
+const pad = () => phone.matches
+  ? {paddingTopLeft: [30, 60], paddingBottomRight: [30, innerHeight * 0.4 + 30]}
+  : {paddingTopLeft: [380 + 16 + 30, 60], paddingBottomRight: [30, 30]};
+
+const map = L.map("map", {zoomControl: false, zoomAnimation: !still.matches, fadeAnimation: !still.matches, markerZoomAnimation: !still.matches});
+L.control.zoom({position: "topright"}).addTo(map);
+const tiles = () => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+});
+tiles().addTo(map);
+
+function icon(h, sel) {
+  const w = sel ? 46 : 36, t = sel ? 56 : 44;
+  return L.divIcon({className: "", iconSize: [w, t], iconAnchor: [w / 2, t], html: pin(h, sel)}); // anchored at the tip
+}
+
+// The raw records as loaded or last saved, and the harbours built from them. Runs again after every save.
+let records = [], harbours = [];
+const pinLayer = L.layerGroup().addTo(map);
+function refresh(recs) {
+  records = recs;
+  const loaded = load(records);
+  loaded.messages.forEach(m => console.warn(m));
+  harbours = loaded.harbours;
+  pinLayer.clearLayers();
+  for (const h of harbours) {
+    if (h.pos) h.marker = L.marker(h.pos, {icon: icon(h, false), title: h.name, alt: h.name})
+      .addTo(pinLayer).on("click", () => tap(h.pos) || select(h)); // Leaflet does not pass a tap on a pin on to the map
+  }
+  $("names").replaceChildren(...harbours.map(h => { const o = el("option"); o.value = h.name; return o; }));
+  // `selected` is a harbour from before the change: find it again by name, or drop it when it is gone.
+  selected = selected && harbours.find(h => h.name === selected.name) || null;
+  selected?.marker?.setIcon(icon(selected, true)).setZIndexOffset(1000);
+  renderDetail(); renderRows();
+}
+
+// Legend
+const legend = document.getElementById("legend");
+const scale = el("li", "Point i alt", "scale"), grad = el("span", null, "grad");
+grad.style.background = `linear-gradient(to right, ${STOPS.map(rgb)})`;
+scale.append(el("span", "≤ " + LO), grad, el("span", "≥ " + HI));
+legend.append(scale);
+for (const [cls, label] of [["havn", "Havn"], ["turboje", "Turbøje"]]) {
+  const li = el("li", label); li.insertAdjacentHTML("afterbegin", pinSvg(cls, "#8e8e93")); legend.append(li);
+}
+
+// Detail view
+const panel = document.getElementById("panel"), listview = document.getElementById("listview"), detail = document.getElementById("detail");
+const formview = $("formview");
+let selected = null, closeup = null;
+function show(view) { // the panel shows one of its three views
+  document.querySelector(".saved")?.remove(); // the message after a save lasts until the next view change
+  for (const v of [listview, detail, formview]) v.hidden = v !== view;
+}
+function renderDetail() {
+  show(selected ? detail : listview); // visible before the close-up is created, or that map gets no size
+  closeup?.remove(); closeup = null; // frees the previous close-up's listeners
+  detail.replaceChildren();
+  if (!selected) return;
+  const close = el("button", "Luk"); close.id = "close"; close.onclick = () => select(null);
+  detail.append(close, el("h2", selected.name), el("p", typeLabel(selected), "type"));
+  if (selected.pos) { // fixed close-up of the harbour, from the same tiles as the big map
+    const box = el("div", null, "closeup"); detail.append(box);
+    closeup = L.map(box, {zoomControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false,
+                          boxZoom: false, keyboard: false, fadeAnimation: !still.matches}).setView(selected.pos, 15);
+    tiles().addTo(closeup);
+  }
+  for (const v of selected.visits) {
+    const box = el("div", null, "visit");
+    const h3 = el("h3"); h3.append(el("span", date(v.dato)), el("span", num(v.total) + " / 30", "sr"));
+    h3.insertAdjacentHTML("beforeend", pinSvg(shape(selected), ...colour(v.total), num(v.total)));
+    box.append(h3);
+    if (v.noter.total) box.append(el("p", "Bemærkning: " + v.noter.total, "remark"));
+    const dl = el("dl");
+    for (const [key, label] of CATS) {
+      const dd = el("dd"), stars = el("span", "★★★★★", "stars");
+      stars.style.setProperty("--r", v.ratings[key]); stars.setAttribute("aria-hidden", "true"); // the number carries the value
+      dd.append(stars, el("span", num(v.ratings[key]), "n"));
+      dl.append(el("dt", label), dd);
+      if (v.noter[key]) dl.append(el("dd", v.noter[key], "note"));
+    }
+    box.append(dl, ...visitActions(selected, v)); detail.append(box);
+  }
+  detail.scrollTop = 0;
+}
+
+// "Redigér" and "Slet" for one visit; "Slet" swaps them for a confirmation shown in the panel (D1).
+function visitActions(h, v) {
+  const actions = el("div", null, "actions"), confirm = el("div", null, "confirm"), buttons = el("div", null, "actions");
+  const edit = el("button", "Redigér", "btn"), del = el("button", "Slet", "btn");
+  const tok = tokenBox(), msg = el("p", null, "err"), yes = el("button", "Slet", "btn danger"), no = el("button", "Fortryd", "btn");
+  const p = v.pos ?? h.pos; // the visit's own position, else the harbour's
+  edit.onclick = () => openForm({original: v.raw, form: {dato: v.dato, havn: h.name, type: v.type, lat: p?.[0] ?? null, lon: p?.[1] ?? null,
+                                                          ratings: {...v.ratings}, noter: {...v.noter}}});
+  del.onclick = () => { actions.hidden = true; confirm.hidden = false; tok.ask(!localStorage.getItem(TOKEN)); no.focus(); };
+  no.onclick = () => { confirm.hidden = true; actions.hidden = false; del.focus(); };
+  yes.onclick = () => commit("remove", null, v.raw, tok, msg, yes, "Besøget er ændret eller slettet af en anden. Genindlæs siden og prøv igen.");
+  msg.setAttribute("role", "alert"); confirm.hidden = true;
+  actions.append(edit, del); buttons.append(yes, no);
+  confirm.append(el("p", `Slet besøget i ${h.name} ${date(v.dato)}?`), tok.box, msg, buttons);
+  return [actions, confirm];
+}
+
+// Centre a harbour in the part of the map the panel does not cover, keeping the zoom.
+function centre(latlng) {
+  const p = pad(), tl = p.paddingTopLeft, br = p.paddingBottomRight;
+  map.panTo(map.unproject(map.project(latlng).subtract([(tl[0] - br[0]) / 2, (tl[1] - br[1]) / 2])), {animate: !still.matches});
+}
+
+function select(h) {
+  selected?.marker?.setIcon(icon(selected, false)).setZIndexOffset(0);
+  selected = h;
+  if (h?.marker) { // a harbour without a pin only opens its detail view
+    panel.classList.remove("tall"); // phone: low sheet, so the pin is visible above it
+    h.marker.setIcon(icon(h, true)).setZIndexOffset(1000);
+    centre(h.marker.getLatLng());
+  }
+  renderDetail();
+}
+
+// Ranked list with search and sort
+let sortKey = "total", desc = true;
+
+const q = document.getElementById("q"), sort = document.getElementById("sort"), dir = document.getElementById("dir");
+for (const [key, label] of COLS) { const o = el("option", label); o.value = key; sort.append(o); }
+sort.onchange = () => { sortKey = sort.value; desc = true; renderRows(); };
+dir.onclick = () => { desc = !desc; renderRows(); };
+q.oninput = renderRows;
+
+const rows = document.getElementById("rows");
+function renderRows() {
+  dir.textContent = desc ? "▼" : "▲";
+  const shown = sorted(search(harbours, q.value), sortKey, desc);
+  if (!shown.length) { rows.replaceChildren(el("li", "Ingen havne matcher", "empty")); return; }
+  rows.replaceChildren(...shown.map(h => {
+    const row = el("button", null, "row");
+    const txt = el("span", null, "txt");
+    txt.append(el("span", h.name, "name"), el("span", [typeLabel(h), date(h.latest.dato)].filter(Boolean).join(" · "), "sub"));
+    row.append(txt); row.insertAdjacentHTML("afterbegin", pin(h, false));
+    if (sortKey !== "total") { // the pin already shows the total
+      const val = el("span", num(value(h, sortKey)), "val");
+      val.append(el("small", COLS.find(c => c[0] === sortKey)[1]));
+      row.append(val);
+    }
+    row.onclick = () => select(h);
+    const li = el("li"); li.append(row); return li;
+  }));
+}
+
+// Phone bottom sheet: tap the grabber to toggle, or drag it up/down.
+// shortcut: the sheet snaps on release instead of following the finger, upgrade if it feels stiff.
+const grabber = document.getElementById("grabber");
+let y0 = 0, dragged = false;
+grabber.onpointerdown = e => { y0 = e.clientY; dragged = false; grabber.setPointerCapture(e.pointerId); }; // a touch drag sends no click to clear the flag
+grabber.onpointerup = e => {
+  const dy = e.clientY - y0;
+  if (Math.abs(dy) >= 30) { dragged = true; panel.classList.toggle("tall", dy < 0); }
+};
+grabber.onclick = () => { if (dragged) dragged = false; else panel.classList.toggle("tall"); };
+q.onfocus = () => panel.classList.add("tall");
+
+// Add and edit form (9.3). `open` is {form, original} while the form is shown; `original` is the raw record
+// being edited, or null for a new visit. The same object is the draft in localStorage (V8).
+let open = null, posPin = null;
+const fDato = $("f-dato"), fHavn = $("f-havn"), fType = $("f-type"), fmsg = $("fmsg"), fRating = {}, fNote = {total: $("n-total")};
+for (const [key, label] of Object.entries(TYPES)) { const o = el("option", label); o.value = key; fType.append(o); }
+for (const [key, label] of CATS) {
+  const box = el("div", null, "field"), lab = el("label", label + " "), sel = el("select"), err = el("p", null, "err"), note = el("input");
+  for (const v of ["", ...Array.from({length: 11}, (_, i) => i / 2)]) { const o = el("option", v === "" ? "Vælg" : num(v)); o.value = v; sel.append(o); }
+  err.id = "err-" + key; sel.setAttribute("aria-describedby", err.id);
+  note.placeholder = "Note"; note.setAttribute("aria-label", "Note til " + label);
+  lab.append(sel); box.append(lab, err, note); $("ratings").append(box);
+  fRating[key] = sel; fNote[key] = note;
+}
+const ERR_KEYS = ["dato", "havn", "pos", ...CATS.map(c => c[0])], errField = {dato: fDato, havn: fHavn, pos: $("pick"), ...fRating};
+function showErrors(errors) { // each message at its field (V6), focus on the first
+  for (const key of ERR_KEYS) $("err-" + key).textContent = errors[key] || "";
+  errField[ERR_KEYS.find(key => errors[key])]?.focus();
+}
+
+function setType(type) { // a type that is not one of the two is offered as written until another is picked
+  fType.length = Object.keys(TYPES).length;
+  if (!Object.hasOwn(TYPES, type)) { const o = el("option", type); o.value = type; fType.append(o); }
+  fType.value = type;
+}
+const coord = n => n.toLocaleString("da-DK", {minimumFractionDigits: 4, maximumFractionDigits: 4});
+const GREY = L.divIcon({className: "", iconSize: [36, 44], iconAnchor: [18, 44], html: pinSvg("havn", "#8e8e93")});
+function showPos() { // the chosen position as text and as a grey pin
+  const {lat, lon} = open.form, has = lat != null && lon != null;
+  $("postext").textContent = has ? `${coord(lat)} / ${coord(lon)}` : "Ingen position valgt";
+  posPin?.remove();
+  posPin = has ? L.marker([lat, lon], {icon: GREY, interactive: false, keyboard: false, zIndexOffset: 2000}).addTo(map) : null;
+}
+const readForm = () => ({...open.form, dato: fDato.value, havn: fHavn.value, type: fType.value,
+  ratings: Object.fromEntries(CATS.map(([key]) => [key, fRating[key].value === "" ? null : +fRating[key].value])),
+  noter: Object.fromEntries(Object.keys(fNote).map(key => [key, fNote[key].value]))});
+function changed() { open.form = readForm(); localStorage.setItem(DRAFT, JSON.stringify(open)); } // the token is not part of it
+function setPos(pos) { [open.form.lat, open.form.lon] = pos; showPos(); changed(); }
+// A tap on the map or on a pin sets the position while the form is open (V4); on a phone the sheet comes back up.
+function tap(pos) {
+  if (!open) return false;
+  setPos(pos); panel.classList.add("tall");
+  return true;
+}
+map.on("click", e => tap([e.latlng.lat, e.latlng.lng]));
+$("pick").onclick = () => panel.classList.remove("tall"); // phone: lower the sheet so the map can be tapped
+
+const ftoken = tokenBox(); $("ftoken").append(ftoken.box);
+// `asked` is what the pressed button wants; an existing draft is opened in its place until it is saved or discarded.
+function openForm(asked) {
+  let stored = null;
+  try { stored = JSON.parse(localStorage.getItem(DRAFT)); } catch {}
+  open = stored?.form ? stored : asked;
+  const f = open.form, was = open.original;
+  $("ftitle").textContent = was ? "Ret besøg" : "Tilføj besøg";
+  $("draftline").hidden = open === asked;
+  $("drafttext").textContent = was ? `Kladde: ret ${was.havn.trim()} ${date(was.dato)}` : "Kladde: nyt besøg";
+  $("discard").onclick = () => { localStorage.removeItem(DRAFT); openForm(asked); };
+  show(formview); panel.classList.add("tall");
+  fDato.value = f.dato; fHavn.value = f.havn; setType(f.type);
+  for (const key in fNote) fNote[key].value = f.noter[key] || "";
+  for (const [key] of CATS) { // a rating that is not one of the eleven values must be chosen again
+    fRating[key].value = f.ratings[key];
+    if (fRating[key].selectedIndex < 0) fRating[key].value = "";
+  }
+  showPos(); showErrors({}); fmsg.textContent = ""; ftoken.ask(!localStorage.getItem(TOKEN));
+  formview.scrollTop = 0;
+}
+function closeForm() { open = null; posPin?.remove(); posPin = null; renderDetail(); } // back to the view the form was opened from
+$("add").onclick = () => openForm({original: null, form: {havn: "", type: "havn", lat: null, lon: null, ratings: {}, noter: {},
+  dato: new Date().toLocaleDateString("sv-SE")}}); // today in local time; the Swedish format is YYYY-MM-DD
+$("cancel").onclick = closeForm; // keeps the draft
+formview.oninput = changed;
+
+// An existing harbour's name, typed in any case, becomes its exact name (V3).
+const match = () => harbours.find(h => h.name.toLocaleLowerCase("da") === fHavn.value.trim().toLocaleLowerCase("da"));
+// On change and not on blur: tabbing through the field must not replace an edited visit's own type and position.
+fHavn.onchange = () => {
+  const h = match();
+  if (!h) return;
+  fHavn.value = h.name; setType(h.type);
+  if (h.pos) setPos(h.pos); else changed();
+};
+formview.onsubmit = e => {
+  e.preventDefault();
+  const h = match();
+  if (h) fHavn.value = h.name; // Enter in the name field must not create a second spelling of the harbour
+  changed(); fmsg.textContent = "";
+  const errors = validate(open.form, records, open.original);
+  showErrors(errors);
+  if (!Object.keys(errors).length) commit(open.original ? "replace" : "add", open.form, open.original, ftoken, fmsg, $("gem"),
+    "Besøget er ændret eller slettet af en anden. Kassér kladden, genindlæs siden og prøv igen.");
+};
+
+// Token (A3): a field until a token is stored, then a "Glem token" button. Never logged, never in a URL (A4).
+function tokenBox() {
+  const box = el("div", null, "token"), label = el("label", "Token ", "field"), input = el("input"), err = el("p", null, "err"), forget = el("button", "Glem token", "btn");
+  input.type = "password"; input.autocomplete = "off"; forget.type = "button";
+  const ask = on => { label.hidden = !on; forget.hidden = on; err.textContent = ""; };
+  forget.onclick = () => { localStorage.removeItem(TOKEN); ask(true); };
+  label.append(input); box.append(label, err, forget);
+  return {box, ask, err, value: () => label.hidden ? localStorage.getItem(TOKEN) : input.value.trim()};
+}
+
+// Saving is always: fetch the file from GitHub, apply the change to what came back, write it (S3).
+// Returns the saved records. Throws an error with `text` for the user, `errors` per field, or `gone`.
+async function save(action, form, original, token) {
+  const url = `https://api.github.com/repos/${REPO}/contents/${FILE}`;
+  const headers = {Authorization: "Bearer " + token, Accept: "application/vnd.github+json"};
+  const fail = (text, extra) => { throw Object.assign(new Error(text), {text}, extra); };
+  const call = options => fetch(`${url}?ref=${BRANCH}`, {headers, ...options}).catch(() => fail("Kunne ikke gemme. Tjek forbindelsen og prøv igen."));
+  const check = r => {
+    if ([401, 403, 404].includes(r.status)) fail(`Token blev afvist eller har ikke adgang (fejl ${r.status}).`, {token: true});
+    if (!r.ok) fail(`Kunne ikke gemme (fejl ${r.status}).`);
+    return r.json();
+  };
+  for (let again = true; ; again = false) {
+    // no-store: GitHub lets the browser reuse the answer for 60 seconds, and a second save would then start from the old file
+    const file = await check(await call({cache: "no-store"}));
+    let fresh;
+    try { // base64 to UTF-8 bytes to text; atob alone breaks "ø". A file that cannot be read is never written over.
+      fresh = JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(Uint8Array.from(atob(file.content), c => c.charCodeAt(0))));
+    } catch {}
+    if (!Array.isArray(fresh)) fail("Kunne ikke gemme: datafilen på GitHub kan ikke læses.");
+    let record = original, change = {remove: original}, next;
+    if (action !== "remove") {
+      const errors = validate(form, fresh, original); // again: the file may have changed since the page loaded
+      if (Object.keys(errors).length) fail("", {errors});
+      record = toRecord(form, original);
+      change = action === "add" ? {add: record} : {replace: original, with: record};
+    }
+    try { next = apply(fresh, change); } catch { fail("", {gone: true}); }
+    let binary = ""; // in a loop: String.fromCharCode(...bytes) fails on a large file
+    for (const byte of new TextEncoder().encode(serialize(next))) binary += String.fromCharCode(byte);
+    const r = await call({method: "PUT", body: JSON.stringify({message: commitMessage(action, record), content: btoa(binary), sha: file.sha, branch: BRANCH})});
+    if (r.status === 409 && again) continue; // the file changed since the fetch: once more from the top
+    await check(r);
+    return next;
+  }
+}
+
+// Runs a save from the form or a delete confirmation. A failure leaves that open with the message, and keeps the draft.
+async function commit(action, form, original, tok, msg, button, goneText) {
+  const token = tok.value();
+  msg.textContent = "";
+  if (!token) { tok.ask(true); tok.err.textContent = "Indsæt token"; return; }
+  tok.err.textContent = "";
+  button.disabled = true; // a double tap must not save twice
+  try {
+    const saved = await save(action, form, original, token);
+    localStorage.setItem(TOKEN, token);
+    if (action !== "remove") { localStorage.removeItem(DRAFT); closeForm(); }
+    const name = (form ?? original).havn.trim();
+    refresh(saved);
+    select(harbours.find(h => h.name === name) || null); // the list view when the harbour is gone (D2)
+    const done = el("p", "Gemt. Andre kan se det om cirka et minut.", "saved");
+    done.setAttribute("role", "status");
+    (selected ? detail : listview).prepend(done);
+  } catch (e) {
+    if (e.errors) showErrors(e.errors);
+    else msg.textContent = e.gone ? goneText : e.text || "Kunne ikke gemme.";
+    if (e.token) tok.ask(true);
+    if (!e.errors && !e.gone && !e.text) console.error(e);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// A missing or invalid file is reported in the console, and the page shows no harbours.
+refresh(await fetch(FILE).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(data => { if (!Array.isArray(data)) throw new Error("not a list of visits"); return data; })
+  .catch(e => { console.error(`${FILE} could not be loaded: ${e.message}`); return []; }));
+const DENMARK = [[54.5, 8], [57.8, 15.2]]; // shown when there are no pins
+const pins = harbours.filter(h => h.marker).map(h => h.marker.getLatLng());
+map.fitBounds(pins.length ? L.latLngBounds(pins) : DENMARK, {...pad(), maxZoom: 12}); // only on load, not after a save
+</script>
+</body>
+</html>

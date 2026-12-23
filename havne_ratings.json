@@ -1,0 +1,96 @@
+[
+  {
+    "dato": "2024-08-04",
+    "havn": "Lyø Havn",
+    "type": "havn",
+    "lat": 55.0514,
+    "lon": 10.1575,
+    "ratings": {"besejlingsforhold": 4, "toilet": 2, "bad": 3, "koekken_sejlerstue": 2, "specials": 2.5, "stemning": 0.5},
+    "total": 14,
+    "noter": {
+      "besejlingsforhold": "rigtig god plads på den vestlige side",
+      "koekken_sejlerstue": "gode faciliteter men over 9000 fluer",
+      "specials": "gode cykler",
+      "stemning": "flinke tyskere"
+    }
+  },
+  {
+    "dato": "2024-08-05",
+    "havn": "Turbøje ud for Haven, Ærø",
+    "type": "turbøje",
+    "lat": 54.962,
+    "lon": 10.233,
+    "ratings": {"besejlingsforhold": 5, "toilet": 1, "bad": 3.5, "koekken_sejlerstue": 0, "specials": 3, "stemning": 2.5},
+    "total": 15,
+    "noter": {
+      "toilet": "udsigten fra pissoiret var dog fortrinlig, ingen kø",
+      "bad": "ingen begrænsning på vandet, dog ingen ferskvand, heller ingen kø til morgenbadet",
+      "specials": "base 2 for Turbøje, gode smutsten inde på stranden"
+    }
+  },
+  {
+    "dato": "2024-08-06",
+    "havn": "Flensborg Stadthafen",
+    "type": "havn",
+    "lat": 54.7897,
+    "lon": 9.437,
+    "ratings": {"besejlingsforhold": 4.5, "toilet": 2.5, "bad": 3.5, "koekken_sejlerstue": 1, "specials": 2, "stemning": 2.5},
+    "total": 16,
+    "noter": {
+      "besejlingsforhold": "svært at vurdere, hvornår det var dybt nok på de aller inderste pladser, men giver kun et lille fratræk",
+      "toilet": "adgang med kort, fik kun 1",
+      "koekken_sejlerstue": "intet køkken, men gode opvaske forhold",
+      "specials": "helt inde i hjertet af Flensborg, hyggelige barer langs kajen, aflåste broer!? giga-måger, der sked på Jakob"
+    }
+  },
+  {
+    "dato": "2024-08-07",
+    "havn": "Sønderborg Havn Syd",
+    "type": "havn",
+    "lat": 54.9091,
+    "lon": 9.7852,
+    "ratings": {"besejlingsforhold": 4.5, "toilet": 4, "bad": 4, "koekken_sejlerstue": 0.5, "specials": 2, "stemning": 3},
+    "total": 18,
+    "noter": {
+      "besejlingsforhold": "kun mulighed for at ligge langs kajen eller andre både",
+      "koekken_sejlerstue": "vaskemaskine",
+      "specials": "marsvin i havnen og Kong Christian X’s bro var fedt at kigge på",
+      "stemning": "hyggeligt inde i byen, liv på kajen, live musik i cafeen ved siden af, og ikke mindst mågedomtøren"
+    }
+  },
+  {
+    "dato": "2024-08-08",
+    "havn": "Avernakø Havn",
+    "type": "havn",
+    "lat": 55.0399,
+    "lon": 10.2539,
+    "ratings": {"besejlingsforhold": 2.5, "toilet": 3, "bad": 1.5, "koekken_sejlerstue": 1.5, "specials": 3, "stemning": 2.5},
+    "total": 14,
+    "noter": {
+      "besejlingsforhold": "store pladser, meget påvirket af SV vind",
+      "toilet": "mange insekter om aftenen",
+      "bad": "man skulle betale med 5’ere for at benytte det",
+      "koekken_sejlerstue": "fine opvaskefaciliteter",
+      "specials": "cykler, stigegolf og skak",
+      "stemning": "live musik på færgen ved anløb, god modtagelse fra nabobåd"
+    }
+  },
+  {
+    "dato": "2024-08-09",
+    "havn": "Svendborg Havn",
+    "type": "havn",
+    "lat": 55.0613,
+    "lon": 10.6153,
+    "ratings": {"besejlingsforhold": 3, "toilet": 4.5, "bad": 4, "koekken_sejlerstue": 3, "specials": 3, "stemning": 2},
+    "total": 19.5,
+    "noter": {
+      "besejlingsforhold": "god læ af vind, meget plads i nogle af bassinerne dog også meget strøm",
+      "toilet": "noget for enhver smag",
+      "bad": "underligt system med at tænde for brusebadet",
+      "koekken_sejlerstue": "lækkert køkken og opvaskefacilitier men ingen sejlerstue",
+      "specials": "togstation næsten ude i vandet, gamle både og museum, relativt nemme bunkringsforhold",
+      "stemning": "generelt hyggeligt i havnen om aftenen",
+      "total": "OBS pissedyr havn - 290 kr."
+    }
+  }
+]

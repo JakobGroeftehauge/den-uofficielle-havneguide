@@ -1,0 +1,71 @@
+[
+  {
+    "dato": "2024-07-01",
+    "havn": "Repeat Havn",
+    "type": "turbøje",
+    "lat": 55.3,
+    "lon": 10.9,
+    "ratings": {"besejlingsforhold": 2, "toilet": 2, "bad": 2, "koekken_sejlerstue": 2, "specials": 2, "stemning": 2},
+    "total": 12,
+    "noter": {"toilet": "<b>x</b>"}
+  },
+  {
+    "dato": "2025-07-01",
+    "havn": "  Repeat Havn ",
+    "type": "havn",
+    "ratings": {"besejlingsforhold": 3, "toilet": 3, "bad": 3, "koekken_sejlerstue": 3, "specials": 3, "stemning": 3},
+    "total": 18
+  },
+  {
+    "dato": "2024-07-02",
+    "havn": "Ingen Position",
+    "ratings": {"besejlingsforhold": 5, "toilet": 1, "bad": 3, "koekken_sejlerstue": 3, "specials": 3, "stemning": 3},
+    "total": 18,
+    "noter": {}
+  },
+  {
+    "dato": "2024-07-03",
+    "havn": "Ærøskøbing",
+    "type": "ankerplads",
+    "lat": 54.89,
+    "lon": 10.41,
+    "ratings": {"besejlingsforhold": 4, "toilet": 3, "bad": 2, "koekken_sejlerstue": 1, "specials": 0.5, "stemning": 5},
+    "noter": {"total": "mangler total"}
+  },
+  {
+    "dato": "2024-07-04",
+    "havn": "Mismatch Havn",
+    "type": "havn",
+    "lat": 55.5,
+    "lon": 10.6,
+    "ratings": {"besejlingsforhold": 4, "toilet": 4, "bad": 3, "koekken_sejlerstue": 3, "specials": 3, "stemning": 2},
+    "total": 20
+  },
+  {
+    "dato": "2024-07-05",
+    "havn": "Mangler Rating",
+    "type": "havn",
+    "lat": 55.6,
+    "lon": 10.7,
+    "ratings": {"besejlingsforhold": 4, "toilet": 4, "bad": 3, "koekken_sejlerstue": 3, "specials": 3},
+    "total": 17
+  },
+  {
+    "dato": "2024-07-06",
+    "havn": "Tekst Rating",
+    "type": "havn",
+    "lat": 55.7,
+    "lon": 10.8,
+    "ratings": {"besejlingsforhold": 4, "toilet": "3", "bad": 3, "koekken_sejlerstue": 3, "specials": 3, "stemning": 2},
+    "total": 18
+  },
+  {
+    "dato": "9. august 2024",
+    "havn": "Skæv Dato",
+    "type": "havn",
+    "lat": 55.8,
+    "lon": 10.9,
+    "ratings": {"besejlingsforhold": 4, "toilet": 3, "bad": 3, "koekken_sejlerstue": 3, "specials": 3, "stemning": 2},
+    "total": 18
+  }
+]
